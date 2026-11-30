@@ -270,3 +270,453 @@ th {
     font-weight: 600;
     display: none;
 }
+
+.btn-wpp {
+    background-color: #16a34a;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    width: 100%;
+    margin-top: 6px;
+}
+
+.btn-wpp:hover {
+    background-color: #15803d;
+}
+
+.checklist-cardapio {
+    max-height: 280px;
+    overflow-y: auto;
+    border: 1px solid #ccd6dd;
+    border-radius: 6px;
+    padding: 8px;
+    background: #f8fafc;
+}
+
+.check-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.check-item input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+
+.pacote-card {
+    border: 1px solid #e1e8ed;
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 10px;
+    background: #f8fafc;
+}
+
+.pacote-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.modal-overlay.aberto {
+    display: flex;
+}
+
+.modal-box {
+    background: white;
+    border-radius: 10px;
+    padding: 20px;
+    width: 100%;
+    max-width: 620px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.modal-box textarea {
+    min-height: 280px;
+    font-family: inherit;
+    margin-bottom: 12px;
+}
+
+.modal-acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* --- LEMBRETE SEMANAL --- */
+.lembrete-semana {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-left: 5px solid #d97706;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.lembrete-semana.segunda-destaque {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    border-left-color: #1d4ed8;
+}
+
+.lembrete-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.lembrete-titulo {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #1e293b;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.lembrete-acoes {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.btn-alerta {
+    background-color: #1b365d;
+    color: white;
+    border: none;
+    padding: 7px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.btn-alerta:hover {
+    background-color: #274b80;
+}
+
+.btn-alerta.ativo {
+    background-color: #059669;
+}
+
+.btn-alerta-sec {
+    background-color: white;
+    color: #1b365d;
+    border: 1px solid #cbd5e1;
+    padding: 7px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.btn-alerta-sec:hover {
+    background-color: #f1f5f9;
+}
+
+.lembrete-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.lembrete-item {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+}
+
+.lembrete-item:hover {
+    border-color: #1b365d;
+    transform: translateY(-1px);
+}
+
+.lembrete-item-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.lembrete-vazio {
+    color: #475569;
+    font-size: 0.9rem;
+    margin: 4px 0 0 0;
+}
+
+/* --- CALENDÁRIO MENSAL --- */
+.calendario-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.calendario-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.calendario-mes-titulo {
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: #1b365d;
+    min-width: 175px;
+    text-align: center;
+    text-transform: capitalize;
+}
+
+.btn-cal {
+    background: #f1f5f9;
+    color: #1b365d;
+    border: 1px solid #cbd5e1;
+    padding: 6px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.btn-cal:hover {
+    background: #e2e8f0;
+}
+
+.calendario-legenda {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    font-size: 0.78rem;
+}
+
+.calendario-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-top: 1px solid #cbd5e1;
+    border-left: 1px solid #cbd5e1;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 18px;
+}
+
+.cal-dia-semana {
+    background: #1b365d;
+    color: white;
+    text-align: center;
+    padding: 8px 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border-right: 1px solid #2b4a78;
+}
+
+.cal-celula {
+    min-height: 98px;
+    background: white;
+    border-right: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.cal-celula:hover {
+    background: #f8fafc;
+}
+
+.cal-celula.outro-mes {
+    background: #f1f5f9;
+    color: #94a3b8;
+}
+
+.cal-celula.hoje {
+    background: #eff6ff;
+}
+
+.cal-celula.selecionado {
+    outline: 2px solid #1b365d;
+    outline-offset: -2px;
+    background: #e0f2fe;
+}
+
+.cal-dia-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.cal-dia-num {
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.cal-celula.hoje .cal-dia-num {
+    background: #1b365d;
+    color: white;
+    border-radius: 999px;
+    padding: 1px 7px;
+}
+
+.cal-qtd {
+    font-size: 0.7rem;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.cal-eventos {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.cal-ev-chip {
+    font-size: 0.73rem;
+    padding: 3px 5px;
+    border-radius: 4px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-left: 3px solid transparent;
+}
+
+.cal-ev-chip.status-Orçamento {
+    background: #fef3c7;
+    color: #92400e;
+    border-left-color: #d97706;
+}
+
+.cal-ev-chip.status-Confirmado {
+    background: #d1fae5;
+    color: #065f46;
+    border-left-color: #059669;
+}
+
+.cal-ev-chip.status-Concluído {
+    background: #e0e7ff;
+    color: #3730a3;
+    border-left-color: #4f46e5;
+}
+
+.cal-ev-chip.status-Cancelado {
+    background: #fee2e2;
+    color: #991b1b;
+    border-left-color: #dc2626;
+    text-decoration: line-through;
+    opacity: 0.75;
+}
+
+.tabela-scroll {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.status-filtros {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.status-box {
+    border: 2px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: transform 0.1s, box-shadow 0.15s, border-color 0.15s;
+}
+
+.status-box:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.status-box.ativo {
+    border-color: #1b365d;
+    box-shadow: 0 0 0 2px rgba(27, 54, 93, 0.18);
+}
+
+.status-box.st-Orçamento { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+.status-box.st-Confirmado { background: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+.status-box.st-Concluído { background: #e0e7ff; color: #3730a3; border-color: #a5b4fc; }
+.status-box.st-Cancelado { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+.status-box.st-Todos.ativo { background: #1b365d; color: white; border-color: #1b365d; }
+.status-box.ativo:not(.st-Todos) { border-color: #1b365d; }
+
+.status-count {
+    background: rgba(255, 255, 255, 0.75);
+    color: #1e293b;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 0.76rem;
+}
+
+.btn-gcal {
+    background-color: #2563eb;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    width: 100%;
+    margin-top: 5px;
+}
+
+.btn-gcal:hover {
+    background-color: #1d4ed8;
+}
+
+@media (max-width: 750px) {
+    .cal-celula {
+        min-height: 70px;
+        padding: 4px;
+    }
+    .cal-ev-chip {
+        font-size: 0.65rem;
+        padding: 2px 3px;
+    }
+}

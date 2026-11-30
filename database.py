@@ -3,18 +3,21 @@ import psycopg
 from psycopg.rows import dict_row
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+_db_initialized = False
 
 
 def get_connection():
     if not DATABASE_URL:
         raise RuntimeError(
-            "Variável DATABASE_URL não configurada. Adicione a Connection String do Supabase no Render (ou no ambiente local)."
+            "Variável DATABASE_URL não configurada. Adicione a Connection String do Supabase nas Environment Variables."
         )
-    return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+    # prepare_threshold=None garante compatibilidade com Transaction Pooler (6543) e Session Pooler (5432) na Vercel
+    return psycopg.connect(DATABASE_URL, row_factory=dict_row, prepare_threshold=None)
 
 
 def init_db():
-    if not DATABASE_URL:
+    global _db_initialized
+    if _db_initialized or not DATABASE_URL:
         return
 
     with get_connection() as conn:
@@ -96,8 +99,14 @@ def init_db():
                     bebidas TEXT,
                     profissionais TEXT,
                     cardapio_obs TEXT,
+                    google_event_id TEXT,
                     criado_em TIMESTAMPTZ DEFAULT NOW()
                 )
+            """)
+
+            cur.execute("""
+                ALTER TABLE eventos
+                ADD COLUMN IF NOT EXISTS google_event_id TEXT
             """)
 
             cur.execute("""
@@ -113,3 +122,4 @@ def init_db():
                 )
             """)
         conn.commit()
+    _db_initialized = True

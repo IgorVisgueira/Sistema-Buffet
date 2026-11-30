@@ -3,10 +3,62 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Optional, List
+from pathlib import Path
 import json
 import database
+import google_calendar
 
+BASE_DIR = Path(__file__).resolve().parent
 app = FastAPI(title="Gestão de Buffet")
+
+
+def _buscar_evento_completo(cur, evento_id: int) -> Optional[dict]:
+    cur.execute(
+        """
+        SELECT e.*,
+               c.nome AS cliente_nome,
+               c.cpf AS cliente_cpf,
+               c.telefone AS cliente_telefone,
+               c.endereco AS cliente_endereco
+        FROM eventos e
+        JOIN clientes c ON e.cliente_id = c.id
+        WHERE e.id = %s
+        """,
+        (evento_id,),
+    )
+    row = cur.fetchone()
+    return _normalizar_linha(row) if row else None
+
+
+def _sincronizar_evento_google(evento_id: int) -> dict:
+    if not google_calendar.is_configured():
+        return {"synced": False, "reason": "Google Agenda não configurada"}
+
+    with database.get_connection() as conn:
+        with conn.cursor() as cur:
+            ev = _buscar_evento_completo(cur, evento_id)
+            if not ev:
+                return {"synced": False, "reason": "Evento não encontrado"}
+
+            if ev.get("status") == "Cancelado":
+                g_id = (ev.get("google_event_id") or "").strip()
+                if not g_id:
+                    return {"synced": True, "action": "noop"}
+                res = google_calendar.remover_evento(g_id)
+                if res.get("synced"):
+                    cur.execute("UPDATE eventos SET google_event_id = NULL WHERE id = %s", (evento_id,))
+                    conn.commit()
+                return res
+
+            res = google_calendar.criar_ou_atualizar_evento(ev)
+            novo_g_id = res.get("google_event_id")
+            if res.get("synced") and novo_g_id and novo_g_id != ev.get("google_event_id"):
+                cur.execute(
+                    "UPDATE eventos SET google_event_id = %s WHERE id = %s",
+                    (novo_g_id, evento_id),
+                )
+                conn.commit()
+            return res
 
 
 @app.on_event("startup")
@@ -338,7 +390,8 @@ def criar_evento(evento: EventoCreate):
     if conflito:
         aviso = f"Atenção: Já existe o evento '{conflito['titulo']}' às {conflito['horario']} nesta data."
 
-    return {"id": novo_id, "valor_total": valor_total, "aviso": aviso}
+    google_sync = _sincronizar_evento_google(novo_id)
+    return {"id": novo_id, "valor_total": valor_total, "aviso": aviso, "google_sync": google_sync}
 
 
 @app.patch("/api/eventos/{evento_id}/status")
@@ -347,7 +400,26 @@ def atualizar_status_evento(evento_id: int, status: str):
         with conn.cursor() as cur:
             cur.execute("UPDATE eventos SET status = %s WHERE id = %s", (status, evento_id))
         conn.commit()
-    return {"mensagem": "Status atualizado"}
+    google_sync = _sincronizar_evento_google(evento_id)
+    return {"mensagem": "Status atualizado", "google_sync": google_sync}
+
+
+@app.get("/api/google-calendar/status")
+def status_google_calendar():
+    return {"configured": google_calendar.is_configured()}
+
+
+@app.post("/api/eventos/{evento_id}/sincronizar-google")
+def sincronizar_evento_google(evento_id: int):
+    if not google_calendar.is_configured():
+        raise HTTPException(
+            status_code=400,
+            detail="Google Agenda automática não configurada (defina GOOGLE_CALENDAR_ID e GOOGLE_SERVICE_ACCOUNT_JSON).",
+        )
+    res = _sincronizar_evento_google(evento_id)
+    if not res.get("synced"):
+        raise HTTPException(status_code=502, detail=res.get("error") or res.get("reason") or "Erro ao sincronizar")
+    return {"mensagem": "Sincronizado com Google Agenda", **res}
 
 
 # --- ROTAS FINANCEIRAS ---
@@ -392,9 +464,9 @@ def excluir_lancamento(lanc_id: int):
     return {"mensagem": "Lançamento removido"}
 
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
 @app.get("/")
 def root():
-    return FileResponse("static/index.html")
+    return FileResponse(str(BASE_DIR / "static" / "index.html"))

@@ -10,7 +10,7 @@
     <header>
         <div class="header-top">
             <h1>Gestão de Buffet</h1>
-            <span style="font-size: 0.85rem; opacity: 0.85;">Sistema Local</span>
+            <span style="font-size: 0.85rem; opacity: 0.85;">Sistema de Gestão</span>
         </div>
         <nav class="nav-menu">
             <button class="nav-btn active" onclick="abrirSecao('agenda', this)">Agenda & Clientes</button>
@@ -27,12 +27,14 @@
 
         <!-- 1. AGENDA & VISÃO GERAL DE CLIENTES -->
         <section id="sec-agenda" class="secao ativa">
+            <div id="lembreteSemana" class="lembrete-semana" style="display:none;"></div>
+
             <div class="card">
-                <h2>Agenda de Eventos — Filtros por Dia e Cliente</h2>
+                <h2>Agenda de Eventos — Calendário Mensal & Filtros</h2>
                 <div class="filtros-box">
                     <div>
                         <label>Filtrar por Dia (Data do Evento)</label>
-                        <input type="date" id="filtroData" onchange="aplicarFiltrosAgenda()">
+                        <input type="date" id="filtroData" onchange="aplicarFiltrosAgenda(true)">
                     </div>
                     <div>
                         <label>Filtrar por Cliente</label>
@@ -45,38 +47,58 @@
                     </div>
                 </div>
 
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Data / Hora</th>
-                            <th>Evento</th>
-                            <th>Cliente</th>
-                            <th>Convidados</th>
-                            <th>Valor Total</th>
-                            <th>Status</th>
-                            <th>Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabelaEventos"></tbody>
-                </table>
+                <div id="statusFiltros" class="status-filtros"></div>
+
+                <div class="calendario-header">
+                    <div class="calendario-nav">
+                        <button type="button" class="btn-cal" onclick="mudarMesCalendario(-1)">◀ Anterior</button>
+                        <span id="calendarioMesTitulo" class="calendario-mes-titulo"></span>
+                        <button type="button" class="btn-cal" onclick="mudarMesCalendario(1)">Próximo ▶</button>
+                        <button type="button" class="btn-cal" onclick="irParaHojeCalendario()">Hoje</button>
+                    </div>
+                </div>
+
+                <div id="calendarioGrid" class="calendario-grid"></div>
+
+                <div class="tabela-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Data / Hora</th>
+                                <th>Evento</th>
+                                <th>Cliente</th>
+                                <th>Convidados</th>
+                                <th>Valor Total</th>
+                                <th>Status</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaEventos"></tbody>
+                    </table>
+                </div>
             </div>
 
             <div class="card">
-                <h2>Visão Geral de Clientes Cadastrados</h2>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Cliente</th>
-                            <th>CPF</th>
-                            <th>Telefone / WhatsApp</th>
-                            <th>Endereço</th>
-                            <th>E-mail</th>
-                            <th>Eventos</th>
-                            <th>Observações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabelaClientesGeral"></tbody>
-                </table>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                    <h2 style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Visão Geral de Clientes Cadastrados</h2>
+                    <span id="badgeFiltroClientes"></span>
+                </div>
+                <div class="tabela-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Cliente</th>
+                                <th>CPF</th>
+                                <th>Telefone / WhatsApp</th>
+                                <th>Endereço</th>
+                                <th>E-mail</th>
+                                <th>Eventos</th>
+                                <th>Observações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaClientesGeral"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
@@ -820,7 +842,10 @@
                     <td>${e.cliente_nome}<br><small>${e.cliente_telefone || ''}</small></td>
                     <td>${e.qtd_convidados} pax</td>
                     <td><strong>${formatarMoeda(e.valor_total)}</strong></td>
-                    <td><span class="badge status-${e.status}">${e.status}</span></td>
+                    <td>
+                        <span class="badge status-${e.status}">${e.status}</span>
+                        ${e.google_event_id ? '<br><small style="color:#059669; font-weight:600;">✅ Google Agenda</small>' : ''}
+                    </td>
                     <td style="min-width:130px;">
                         <select onchange="mudarStatus(${e.id}, this.value)" style="padding:4px; font-size:0.8rem;">
                             <option value="Orçamento" ${e.status==='Orçamento'?'selected':''}>Orçamento</option>
@@ -829,48 +854,446 @@
                             <option value="Cancelado" ${e.status==='Cancelado'?'selected':''}>Cancelado</option>
                         </select>
                         <button type="button" class="btn-wpp" onclick="abrirWhatsAppEvento(${e.id})">Gerar WhatsApp</button>
+                        <button type="button" class="btn-gcal" onclick="abrirGoogleAgenda(${e.id})">📅 Google Agenda</button>
                     </td>
                 </tr>
             `).join('');
         }
 
-        function aplicarFiltrosAgenda() {
+        let calMesAtual = new Date().getMonth();
+        let calAnoAtual = new Date().getFullYear();
+        let statusFiltroAtual = '';
+
+        function selecionarStatusFiltro(status) {
+            statusFiltroAtual = statusFiltroAtual === status ? '' : status;
+            aplicarFiltrosAgenda();
+        }
+
+        function renderizarCaixinhasStatus() {
+            const box = document.getElementById('statusFiltros');
+            if (!box) return;
+
+            const cliId = document.getElementById('filtroCliente').value;
+            const base = todosEventos.filter(ev => !cliId || String(ev.cliente_id) === String(cliId));
+
+            const opcoes = [
+                { valor: '', rotulo: 'Todos', classe: 'st-Todos' },
+                { valor: 'Orçamento', rotulo: 'Orçamento', classe: 'st-Orçamento' },
+                { valor: 'Confirmado', rotulo: 'Confirmado', classe: 'st-Confirmado' },
+                { valor: 'Concluído', rotulo: 'Concluído', classe: 'st-Concluído' },
+                { valor: 'Cancelado', rotulo: 'Cancelado', classe: 'st-Cancelado' }
+            ];
+
+            box.innerHTML = opcoes.map(op => {
+                const qtd = op.valor === '' ? base.length : base.filter(e => e.status === op.valor).length;
+                const ativo = statusFiltroAtual === op.valor ? 'ativo' : '';
+                return `
+                    <button type="button" class="status-box ${op.classe} ${ativo}" onclick="selecionarStatusFiltro('${op.valor}')">
+                        <span>${op.rotulo}</span>
+                        <span class="status-count">${qtd}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function abrirGoogleAgenda(eventoId) {
+            const ev = todosEventos.find(item => item.id === eventoId);
+            if (!ev || !ev.data_evento) return;
+
+            const dataLimpa = ev.data_evento.replace(/-/g, '');
+            const [hhStr, mmStr] = (ev.horario || '19:00').split(':');
+            const hh = parseInt(hhStr, 10) || 19;
+            const mm = parseInt(mmStr, 10) || 0;
+
+            const inicioDt = new Date(
+                parseInt(ev.data_evento.slice(0, 4), 10),
+                parseInt(ev.data_evento.slice(5, 7), 10) - 1,
+                parseInt(ev.data_evento.slice(8, 10), 10),
+                hh,
+                mm,
+                0
+            );
+            const fimDt = new Date(inicioDt.getTime() + 4 * 60 * 60 * 1000);
+
+            const fmtGCal = (dt) => {
+                const y = dt.getFullYear();
+                const m = String(dt.getMonth() + 1).padStart(2, '0');
+                const d = String(dt.getDate()).padStart(2, '0');
+                const h = String(dt.getHours()).padStart(2, '0');
+                const min = String(dt.getMinutes()).padStart(2, '0');
+                return `${y}${m}${d}T${h}${min}00`;
+            };
+
+            const inicioStr = ev.horario ? fmtGCal(inicioDt) : dataLimpa;
+            const fimStr = ev.horario ? fmtGCal(fimDt) : dataLimpa;
+
+            const titulo = `${ev.titulo} - ${ev.cliente_nome || 'Cliente'}`;
+            const detalhes = montarMensagemWhatsApp(ev);
+            const local = ev.local_evento || ev.cliente_endereco || '';
+
+            const params = new URLSearchParams({
+                action: 'TEMPLATE',
+                text: titulo,
+                dates: `${inicioStr}/${fimStr}`,
+                details: detalhes,
+                location: local
+            });
+
+            window.open(`https://calendar.google.com/calendar/render?${params.toString()}`, '_blank', 'noopener');
+        }
+
+        function escaparHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function dateParaIso(d) {
+            const ano = d.getFullYear();
+            const mes = String(d.getMonth() + 1).padStart(2, '0');
+            const dia = String(d.getDate()).padStart(2, '0');
+            return `${ano}-${mes}-${dia}`;
+        }
+
+        function nomeDiaSemanaCurto(iso) {
+            if (!iso) return '';
+            const [a, m, d] = iso.split('-').map(Number);
+            const dt = new Date(a, m - 1, d);
+            const nomes = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+            return nomes[dt.getDay()] || '';
+        }
+
+        function obterIntervaloSemanaAtual() {
+            const hoje = new Date();
+            hoje.setHours(0, 0, 0, 0);
+            const diaSem = hoje.getDay();
+            const diffParaSegunda = diaSem === 0 ? -6 : 1 - diaSem;
+            const inicio = new Date(hoje);
+            inicio.setDate(hoje.getDate() + diffParaSegunda);
+            const fim = new Date(inicio);
+            fim.setDate(inicio.getDate() + 6);
+            return {
+                hojeIso: dateParaIso(hoje),
+                ehSegunda: diaSem === 1,
+                inicioIso: dateParaIso(inicio),
+                fimIso: dateParaIso(fim)
+            };
+        }
+
+        function obterEventosDaSemanaAtual() {
+            const info = obterIntervaloSemanaAtual();
+            const lista = todosEventos
+                .filter(ev => ev.data_evento >= info.inicioIso && ev.data_evento <= info.fimIso && ev.status !== 'Cancelado')
+                .sort((a, b) => (a.data_evento + a.horario).localeCompare(b.data_evento + b.horario));
+            return { info, lista };
+        }
+
+        function montarResumoSemanaWhatsApp(lista, info) {
+            const linhas = [
+                `LEMBRETE DA SEMANA (${formatarDataBr(info.inicioIso)} a ${formatarDataBr(info.fimIso)})`,
+                ''
+            ];
+            if (!lista.length) {
+                linhas.push('Nenhum evento ativo agendado para esta semana.');
+                return linhas.join('\n');
+            }
+            lista.forEach(ev => {
+                const diaCurto = nomeDiaSemanaCurto(ev.data_evento);
+                linhas.push(`• ${diaCurto} ${formatarDataBr(ev.data_evento)} às ${formatarHoraCurta(ev.horario)} — ${ev.titulo} (${ev.cliente_nome}) | ${ev.qtd_convidados} pax | ${ev.status}`);
+            });
+            return linhas.join('\n');
+        }
+
+        function renderizarLembreteSemana() {
+            const box = document.getElementById('lembreteSemana');
+            if (!box) return;
+
+            const { info, lista } = obterEventosDaSemanaAtual();
+            box.style.display = 'block';
+            box.className = info.ehSegunda ? 'lembrete-semana segunda-destaque' : 'lembrete-semana';
+
+            const notifSuportada = 'Notification' in window;
+            const notifAtiva = notifSuportada && Notification.permission === 'granted' && localStorage.getItem('buffet_notif_semana') !== 'off';
+            const tituloTexto = info.ehSegunda
+                ? `🔔 Lembrete de Segunda-Feira — Eventos da Semana (${formatarDataBr(info.inicioIso)} a ${formatarDataBr(info.fimIso)})`
+                : `📅 Lembrete da Semana (${formatarDataBr(info.inicioIso)} a ${formatarDataBr(info.fimIso)})`;
+
+            const botoes = `
+                <div class="lembrete-acoes">
+                    <button type="button" class="btn-alerta-sec" onclick="copiarResumoSemanaWpp()">📋 Copiar Resumo (WhatsApp)</button>
+                    ${notifSuportada ? `<button type="button" class="btn-alerta ${notifAtiva ? 'ativo' : ''}" onclick="ativarNotificacoesNavegador()">${notifAtiva ? '🔔 Notificações Ativas (Testar)' : '🔔 Ativar Alarme no Navegador'}</button>` : ''}
+                </div>
+            `;
+
+            if (!lista.length) {
+                box.innerHTML = `
+                    <div class="lembrete-topo">
+                        <div class="lembrete-titulo">${tituloTexto}</div>
+                        ${botoes}
+                    </div>
+                    <p class="lembrete-vazio">Nenhum evento ativo agendado para esta semana.</p>
+                `;
+                return;
+            }
+
+            const itensHtml = lista.map(ev => {
+                const tagHoje = ev.data_evento === info.hojeIso ? ' <strong>(Hoje)</strong>' : '';
+                return `
+                    <div class="lembrete-item" onclick="selecionarDiaCalendario('${ev.data_evento}')">
+                        <div class="lembrete-item-topo">
+                            <span><strong>${nomeDiaSemanaCurto(ev.data_evento)} ${formatarDataBr(ev.data_evento)}</strong>${tagHoje} • ${escaparHtml(ev.horario)}</span>
+                            <span class="badge status-${escaparHtml(ev.status)}">${escaparHtml(ev.status)}</span>
+                        </div>
+                        <div><strong>${escaparHtml(ev.titulo)}</strong></div>
+                        <small style="color:#64748b;">${escaparHtml(ev.cliente_nome)} • ${ev.qtd_convidados} pax</small>
+                    </div>
+                `;
+            }).join('');
+
+            box.innerHTML = `
+                <div class="lembrete-topo">
+                    <div class="lembrete-titulo">${tituloTexto} (${lista.length})</div>
+                    ${botoes}
+                </div>
+                <div class="lembrete-lista">${itensHtml}</div>
+            `;
+        }
+
+        async function ativarNotificacoesNavegador() {
+            if (!('Notification' in window)) {
+                alert('Seu navegador não suporta notificações.');
+                return;
+            }
+            if (Notification.permission === 'denied') {
+                alert('As notificações foram bloqueadas no navegador. Libere nas permissões do site (cadeado na barra de endereço).');
+                return;
+            }
+            if (Notification.permission !== 'granted') {
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') return;
+            }
+            localStorage.setItem('buffet_notif_semana', 'on');
+            renderizarLembreteSemana();
+            dispararNotificacaoSemanal(true);
+        }
+
+        function dispararNotificacaoSemanal(forcar = false) {
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+            if (localStorage.getItem('buffet_notif_semana') === 'off') return;
+
+            const { info, lista } = obterEventosDaSemanaAtual();
+            if (!lista.length && !forcar) return;
+
+            const chaveHoje = `buffet_notif_visto_${info.hojeIso}`;
+            if (!forcar && localStorage.getItem(chaveHoje)) return;
+
+            if (!forcar) localStorage.setItem(chaveHoje, '1');
+
+            const titulo = info.ehSegunda
+                ? `Segunda-feira: ${lista.length} evento(s) nesta semana!`
+                : `Agenda da semana: ${lista.length} evento(s)`;
+            const corpo = lista.length
+                ? lista.slice(0, 4).map(e => `${nomeDiaSemanaCurto(e.data_evento)} ${formatarDataBr(e.data_evento)} ${e.horario} - ${e.titulo}`).join('\n')
+                : 'Nenhum evento agendado para esta semana.';
+
+            try {
+                new Notification(titulo, { body: corpo });
+            } catch (_) {
+                // Ignora caso o ambiente não permita Notification constructor
+            }
+        }
+
+        async function copiarResumoSemanaWpp() {
+            const { info, lista } = obterEventosDaSemanaAtual();
+            const texto = montarResumoSemanaWhatsApp(lista, info);
+            try {
+                await navigator.clipboard.writeText(texto);
+                mostrarToast('Resumo da semana copiado para o WhatsApp!');
+            } catch (_) {
+                document.getElementById('textoWpp').value = texto;
+                document.getElementById('modalWpp').classList.add('aberto');
+            }
+        }
+
+        function mudarMesCalendario(delta) {
+            calMesAtual += delta;
+            if (calMesAtual < 0) {
+                calMesAtual = 11;
+                calAnoAtual -= 1;
+            } else if (calMesAtual > 11) {
+                calMesAtual = 0;
+                calAnoAtual += 1;
+            }
+            aplicarFiltrosAgenda();
+        }
+
+        function irParaHojeCalendario() {
+            const hoje = new Date();
+            calMesAtual = hoje.getMonth();
+            calAnoAtual = hoje.getFullYear();
+            aplicarFiltrosAgenda();
+        }
+
+        function selecionarDiaCalendario(dataIso) {
+            const inputData = document.getElementById('filtroData');
+            inputData.value = inputData.value === dataIso ? '' : dataIso;
+            aplicarFiltrosAgenda(true);
+        }
+
+        function renderizarCalendario(eventosFiltradosPorCliente) {
+            const grid = document.getElementById('calendarioGrid');
+            const tituloEl = document.getElementById('calendarioMesTitulo');
+            if (!grid || !tituloEl) return;
+
+            const meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+            tituloEl.innerText = `${meses[calMesAtual]} de ${calAnoAtual}`;
+
+            const primeiroDia = new Date(calAnoAtual, calMesAtual, 1);
+            const ultimoDia = new Date(calAnoAtual, calMesAtual + 1, 0);
+            const diaSemanaInicio = primeiroDia.getDay();
+            const totalDiasMes = ultimoDia.getDate();
+
+            const hojeIso = dateParaIso(new Date());
+            const diaSelecionado = document.getElementById('filtroData').value;
+
+            const mapaEventos = {};
+            eventosFiltradosPorCliente.forEach(ev => {
+                if (!mapaEventos[ev.data_evento]) mapaEventos[ev.data_evento] = [];
+                mapaEventos[ev.data_evento].push(ev);
+            });
+
+            const cabecalhos = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+                .map(d => `<div class="cal-dia-semana">${d}</div>`)
+                .join('');
+
+            const celulas = [];
+            const ultimoDiaMesAnterior = new Date(calAnoAtual, calMesAtual, 0).getDate();
+
+            for (let i = diaSemanaInicio - 1; i >= 0; i--) {
+                const diaNum = ultimoDiaMesAnterior - i;
+                const dt = new Date(calAnoAtual, calMesAtual - 1, diaNum);
+                const iso = dateParaIso(dt);
+                celulas.push(criarCelulaCalendario(diaNum, iso, true, hojeIso, diaSelecionado, mapaEventos[iso] || []));
+            }
+
+            for (let dia = 1; dia <= totalDiasMes; dia++) {
+                const dt = new Date(calAnoAtual, calMesAtual, dia);
+                const iso = dateParaIso(dt);
+                celulas.push(criarCelulaCalendario(dia, iso, false, hojeIso, diaSelecionado, mapaEventos[iso] || []));
+            }
+
+            const totalCelulas = celulas.length;
+            const faltam = (7 - (totalCelulas % 7)) % 7;
+            for (let d = 1; d <= faltam; d++) {
+                const dt = new Date(calAnoAtual, calMesAtual + 1, d);
+                const iso = dateParaIso(dt);
+                celulas.push(criarCelulaCalendario(d, iso, true, hojeIso, diaSelecionado, mapaEventos[iso] || []));
+            }
+
+            grid.innerHTML = cabecalhos + celulas.join('');
+        }
+
+        function criarCelulaCalendario(diaNum, iso, outroMes, hojeIso, diaSelecionado, eventosDia) {
+            const classes = ['cal-celula'];
+            if (outroMes) classes.push('outro-mes');
+            if (iso === hojeIso) classes.push('hoje');
+            if (diaSelecionado && iso === diaSelecionado) classes.push('selecionado');
+
+            const chips = eventosDia.slice(0, 3).map(ev => {
+                const hora = formatarHoraCurta(ev.horario);
+                const resumo = `${hora ? hora + ' • ' : ''}${ev.titulo}`;
+                return `<div class="cal-ev-chip status-${escaparHtml(ev.status)}" title="${escaparHtml(resumo)} (${escaparHtml(ev.cliente_nome)} - ${escaparHtml(ev.status)})">${escaparHtml(resumo)}</div>`;
+            }).join('');
+
+            const mais = eventosDia.length > 3
+                ? `<small style="color:#475569; font-weight:600;">+${eventosDia.length - 3} mais</small>`
+                : '';
+
+            return `
+                <div class="${classes.join(' ')}" onclick="selecionarDiaCalendario('${iso}')">
+                    <div class="cal-dia-topo">
+                        <span class="cal-dia-num">${diaNum}</span>
+                        ${eventosDia.length ? `<span class="cal-qtd">${eventosDia.length} ev.</span>` : ''}
+                    </div>
+                    <div class="cal-eventos">${chips}${mais}</div>
+                </div>
+            `;
+        }
+
+        function aplicarFiltrosAgenda(sincronizarMes = false) {
             const dia = document.getElementById('filtroData').value;
             const cliId = document.getElementById('filtroCliente').value;
 
-            const filtrados = todosEventos.filter(ev => {
-                const bateDia = !dia || ev.data_evento === dia;
-                const bateCli = !cliId || String(ev.cliente_id) === String(cliId);
-                return bateDia && bateCli;
-            });
+            if (sincronizarMes && dia) {
+                const [ano, mes] = dia.split('-').map(Number);
+                if (ano && mes) {
+                    calAnoAtual = ano;
+                    calMesAtual = mes - 1;
+                }
+            }
 
+            const porClienteEStatus = todosEventos.filter(ev => {
+                const bateCli = !cliId || String(ev.cliente_id) === String(cliId);
+                const bateStatus = !statusFiltroAtual || ev.status === statusFiltroAtual;
+                return bateCli && bateStatus;
+            });
+            const filtrados = porClienteEStatus.filter(ev => !dia || ev.data_evento === dia);
+
+            renderizarCaixinhasStatus();
+            renderizarCalendario(porClienteEStatus);
             renderizarEventos(filtrados);
+            renderizarVisaoClientes();
         }
 
         function limparFiltrosAgenda() {
             document.getElementById('filtroData').value = '';
             document.getElementById('filtroCliente').value = '';
-            renderizarEventos(todosEventos);
+            statusFiltroAtual = '';
+            aplicarFiltrosAgenda();
         }
 
         function renderizarVisaoClientes() {
             const tbodyCli = document.getElementById('tabelaClientesGeral');
-            if (!todosClientes.length) {
-                tbodyCli.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#64748b;">Nenhum cliente cadastrado ainda.</td></tr>';
+            const badgeFiltro = document.getElementById('badgeFiltroClientes');
+            if (badgeFiltro) {
+                badgeFiltro.innerHTML = statusFiltroAtual
+                    ? `<span class="badge status-${escaparHtml(statusFiltroAtual)}">Filtrado por: ${escaparHtml(statusFiltroAtual)}</span>`
+                    : '';
+            }
+
+            const cliFiltroId = document.getElementById('filtroCliente').value;
+            const clientesVisiveis = todosClientes.filter(c => {
+                if (cliFiltroId && String(c.id) !== String(cliFiltroId)) return false;
+                if (!statusFiltroAtual) return true;
+                return todosEventos.some(e => e.cliente_id === c.id && e.status === statusFiltroAtual);
+            });
+
+            if (!clientesVisiveis.length) {
+                const msg = statusFiltroAtual
+                    ? `Nenhum cliente com evento no status "${escaparHtml(statusFiltroAtual)}".`
+                    : 'Nenhum cliente cadastrado ainda.';
+                tbodyCli.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b;">${msg}</td></tr>`;
                 return;
             }
 
-            tbodyCli.innerHTML = todosClientes.map(c => {
-                const qtdEventos = todosEventos.filter(e => e.cliente_id === c.id).length;
+            tbodyCli.innerHTML = clientesVisiveis.map(c => {
+                const eventosDoCli = todosEventos.filter(e => e.cliente_id === c.id && (!statusFiltroAtual || e.status === statusFiltroAtual));
+                const badgeClass = statusFiltroAtual ? `status-${escaparHtml(statusFiltroAtual)}` : 'status-Confirmado';
+                const labelEv = statusFiltroAtual
+                    ? `${eventosDoCli.length} ${escaparHtml(statusFiltroAtual)}`
+                    : `${eventosDoCli.length} evento(s)`;
                 return `
                     <tr>
-                        <td><strong>${c.nome}</strong></td>
-                        <td>${c.cpf || '-'}</td>
-                        <td>${c.telefone || '-'}</td>
-                        <td>${c.endereco || '-'}</td>
-                        <td>${c.email || '-'}</td>
-                        <td><span class="badge status-Confirmado">${qtdEventos} evento(s)</span></td>
-                        <td>${c.observacoes || '-'}</td>
+                        <td><strong>${escaparHtml(c.nome)}</strong></td>
+                        <td>${escaparHtml(c.cpf || '-')}</td>
+                        <td>${escaparHtml(c.telefone || '-')}</td>
+                        <td>${escaparHtml(c.endereco || '-')}</td>
+                        <td>${escaparHtml(c.email || '-')}</td>
+                        <td><span class="badge ${badgeClass}">${labelEv}</span></td>
+                        <td>${escaparHtml(c.observacoes || '-')}</td>
                     </tr>
                 `;
             }).join('');
@@ -896,21 +1319,32 @@
         }
 
         async function carregarDados() {
-            const [resCli, resEv, resFin, resFunc, resItens, resPac] = await Promise.all([
-                fetch('/api/clientes'),
-                fetch('/api/eventos'),
-                fetch('/api/financeiro'),
-                fetch('/api/funcionarios'),
-                fetch('/api/cardapio-itens'),
-                fetch('/api/pacotes')
-            ]);
+            try {
+                const respostas = await Promise.all([
+                    fetch('/api/clientes'),
+                    fetch('/api/eventos'),
+                    fetch('/api/financeiro'),
+                    fetch('/api/funcionarios'),
+                    fetch('/api/cardapio-itens'),
+                    fetch('/api/pacotes')
+                ]);
 
-            todosClientes = await resCli.json();
-            todosEventos = await resEv.json();
-            const financeiro = await resFin.json();
-            todosFuncionarios = await resFunc.json();
-            itensCardapio = await resItens.json();
-            todosPacotes = await resPac.json();
+                const falha = respostas.find(r => !r.ok);
+                if (falha) {
+                    throw new Error(`Erro ${falha.status} ao carregar dados da API. Verifique DATABASE_URL na Vercel.`);
+                }
+
+                const [resCli, resEv, resFin, resFunc, resItens, resPac] = respostas;
+                todosClientes = await resCli.json();
+                todosEventos = await resEv.json();
+                const financeiro = await resFin.json();
+                todosFuncionarios = await resFunc.json();
+                itensCardapio = await resItens.json();
+                todosPacotes = await resPac.json();
+            } catch (err) {
+                mostrarToast(err.message || 'Falha ao conectar com o servidor.');
+                return;
+            }
 
             const selCli = document.getElementById('evCliente');
             selCli.innerHTML = todosClientes.length
@@ -924,6 +1358,8 @@
             filtroCli.value = valorFiltroAtual;
 
             renderizarVisaoClientes();
+            renderizarLembreteSemana();
+            dispararNotificacaoSemanal(false);
             aplicarFiltrosAgenda();
             renderizarFuncionarios();
             renderizarCardapioEPacotes();
@@ -1101,7 +1537,10 @@
             atualizarVisibilidadeSecoes(null);
             calcularTotal();
             await carregarDados();
-            mostrarToast('Evento / orçamento registrado com sucesso!');
+            const msgEv = data.google_sync && data.google_sync.synced
+                ? 'Evento registrado e sincronizado com a Google Agenda!'
+                : 'Evento / orçamento registrado com sucesso!';
+            mostrarToast(msgEv);
         });
 
         async function lancarFinanceiro(event, tipo) {
@@ -1133,9 +1572,13 @@
         }
 
         async function mudarStatus(id, novoStatus) {
-            await fetch(`/api/eventos/${id}/status?status=${novoStatus}`, { method: 'PATCH' });
+            const res = await fetch(`/api/eventos/${id}/status?status=${encodeURIComponent(novoStatus)}`, { method: 'PATCH' });
+            const data = res.ok ? await res.json() : {};
             await carregarDados();
-            mostrarToast('Status do evento atualizado!');
+            const msgSt = data.google_sync && data.google_sync.synced
+                ? 'Status atualizado e sincronizado com a Google Agenda!'
+                : 'Status do evento atualizado!';
+            mostrarToast(msgSt);
         }
 
         calcularTotal();
